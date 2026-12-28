@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Word Factory Scorer</title>
+<meta name="claude:search" content="A word game score keeper for Word Factory. List your words, cross out the ones that don't count, then finish checking to score each word by its letter count and see the total.">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#e8eef0;--card:#fff;--ink:#17303a;--mute:#5d7480;--acc:#f2b417;--bad:#c23b2e;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#102027;--card:#1a313a;--ink:#eaf3f5;--mute:#9bb2bc;--bad:#ff8a7d}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#102027;--card:#1a313a;--ink:#eaf3f5;--mute:#9bb2bc;--bad:#ff8a7d}
+*{box-sizing:inherit}body{margin:0;background:var(--bg);color:var(--ink);font:17px system-ui,sans-serif}
+main{max-width:30rem;margin:auto;padding:1rem}
+h1{margin:.2rem 0 .8rem;border-bottom:8px dashed var(--acc);padding-bottom:.5rem}
+form{display:flex;gap:.5rem}input{flex:1;min-width:0;font:inherit;padding:.7rem;border:2px solid var(--mute);border-radius:8px;background:var(--card);color:var(--ink)}
+button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:.7rem 1rem;background:var(--acc);color:#17303a;font-weight:700}
+ul{list-style:none;padding:0}li{display:flex;gap:.4rem;margin:.4rem 0;background:var(--card);border-radius:8px}
+li button{background:none;color:var(--ink);font-weight:400}.w{flex:1;text-align:left;overflow-wrap:anywhere}
+.x .w{text-decoration:line-through 3px var(--bad);color:var(--mute)}.p{align-self:center;font-weight:700}li .del{color:var(--mute)}
+h2{font-size:1rem;color:var(--bad);margin:1rem 0 0}#ded{margin-bottom:1rem}#ded .row{gap:.3rem}#ded .row button{padding:.7rem 0}button:disabled{opacity:.5}.total{font-size:2rem;font-weight:800;text-align:center;margin:1rem 0}.row{display:flex;gap:.5rem}.row button{flex:1}.plain{background:var(--card);color:var(--ink)}
+p{color:var(--mute);min-height:1.3em}
+</style></head><body><main>
+<h1>Word Factory</h1>
+<form id="f"><input id="i" placeholder="Type a word" autocomplete="off" autocapitalize="off" aria-label="Word"><button>Add</button></form>
+<p id="m" role="status"></p><p><button class="plain" id="find">🔍 Search</button></p><p><input id="q" type="search" placeholder="Search words" aria-label="Search words" autocapitalize="off" hidden style="width:100%"></p><strong id="c"></strong><ul id="l"></ul><div class="total" id="t" role="status"></div>
+<div id="ded"><p>Deduct points</p><div class="row"><button class="plain" data-d="1">−1</button><button class="plain" data-d="2">−2</button><button class="plain" data-d="3">−3</button><button class="plain" data-d="5">−5</button><button class="plain" data-d="11">−11</button></div><p><button class="plain" id="undo">Undo deduction</button></p></div>
+<div class="row"><button id="done"></button><button id="new" class="plain">New round</button></div>
+</main><script>
+let s={w:[],done:false},armed=false;
+try{const v=JSON.parse(localStorage.getItem('wf'));if(v&&v.w)s=v}catch(e){}
+const $=id=>document.getElementById(id),len=w=>(w.match(/\p{L}/gu)||[]).length,
+pts=w=>{const n=len(w);return n<3?0:n<5?1:n===5?2:n===6?3:n===7?5:11};
+function draw(){
+try{localStorage.setItem('wf',JSON.stringify(s))}catch(e){}
+$('l').innerHTML='';
+const q=$('q').value.trim().toLowerCase();
+s.w.forEach(o=>{const n=s.w.indexOf(o);if(q&&!o.t.toLowerCase().includes(q))return;
+const li=document.createElement('li');if(o.x)li.className='x';
+const b=document.createElement('button');b.className='w';b.textContent=o.t;const num=document.createElement('small');num.textContent=(n+1)+'. ';b.prepend(num);b.setAttribute('aria-pressed',o.x);b.onclick=()=>{o.x=!o.x;draw()};li.append(b);
+if(s.done){const p=document.createElement('span');p.className='p';p.textContent=o.x?0:'+'+pts(o.t);li.append(p)}
+const d=document.createElement('button');d.className='del';d.textContent='✕';d.setAttribute('aria-label','Delete '+o.t);d.onclick=()=>{s.w.splice(n,1);draw()};li.append(d);$('l').append(li)});
+const ok=s.w.filter(o=>!o.x);
+$('c').textContent='Words: '+s.w.length+(ok.length<s.w.length?' ('+ok.length+' counted)':'');
+$('t').textContent=s.done?'Total: '+(ok.reduce((a,o)=>a+pts(o.t),0)-(s.d||[]).reduce((a,b)=>a+b,0))+' points':'';
+if(s.done&&(s.d||[]).length)$('t').textContent+=' (deducted '+s.d.reduce((a,b)=>a+b,0)+')';
+$('ded').hidden=!s.done;$('undo').disabled=!(s.d||[]).length;
+$('done').textContent=s.done?'Back to adding':'Finish checking';
+$('f').style.display=s.done?'none':'flex';
+if(!s.w.length)$('m').textContent='Add your words. Tap a word to cross it out.'}
+$('f').onsubmit=e=>{e.preventDefault();const t=$('i').value.trim();if(!len(t))return;
+if(s.w.some(o=>o.t.toLowerCase()===t.toLowerCase()))$('m').textContent='“'+t+'” is already on the list.';
+else{s.w.push({t,x:false});$('m').textContent='';$('i').value=''}draw();$('i').focus()};
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{(s.d=s.d||[]).push(+b.dataset.d);draw()});
+$('undo').onclick=()=>{s.d.pop();draw()};
+$('find').onclick=()=>{const q=$('q');q.hidden=!q.hidden;q.value='';draw();if(!q.hidden)q.focus()};
+$('q').oninput=draw;
+$('done').onclick=()=>{s.done=!s.done;$('m').textContent='';draw()};
+$('new').onclick=()=>{if(!armed&&s.w.length){armed=true;$('new').textContent='Tap again to clear';setTimeout(()=>{armed=false;$('new').textContent='New round'},3000);return}
+armed=false;$('new').textContent='New round';s={w:[],done:false};$('m').textContent='';draw()};
+draw();
+</script></body></html>
